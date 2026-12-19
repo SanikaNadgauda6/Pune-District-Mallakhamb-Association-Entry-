@@ -56,13 +56,13 @@ table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #eee;paddin
   <label>Entry fee: ₹<span id="fee">-</span> <span class="note" id="feeNote"></span></label>
   <div id="qr"></div>
   <div class="note">UPI ID: <b id="upi"></b> (<span id="payee"></span>)</div>
-  <a class="btn" id="payany" href="#">UPI app ने ₹<span id="amt">-</span> भरा</a>
+  <a class="btn" id="payany" href="#">UPI app उघडा आणि ₹<span id="amt">-</span> टाका</a>
   <div class="apps">
     <a class="btn alt" id="paygp" href="#">GPay</a>
     <a class="btn alt" id="payph" href="#">PhonePe</a>
     <a class="btn alt" id="paypt" href="#">Paytm</a>
   </div>
-  <div class="note" id="paynote">वरचं बटण दाबल्यावर तुमच्या फोनमधले UPI app निवडा, रक्कम आपोआप भरलेली येईल. बटण चालत नसेल तर दुसऱ्या फोनवर QR scan करा, किंवा <a href="#" id="copyupi">UPI ID कॉपी करा</a> आणि वर दिलेली रक्कम पाठवा. पैसे भरल्यावर परत इथे येऊन खाली UTR नंबर टाका.</div>
+  <div class="note" id="paynote"><b>रक्कम app मध्ये स्वतः टाईप करा: ₹<span id="amt2">-</span></b>. वरचं बटण दाबल्यावर UPI app उघडेल, त्यात रक्कम टाकून पैसे भरा. बटण चालत नसेल तर दुसऱ्या फोनवर QR scan करा, किंवा <a href="#" id="copyupi">UPI ID कॉपी करा</a> आणि तो ID वापरून पैसे पाठवा. नंतर इथे येऊन खाली रक्कम आणि UTR नंबर टाका.</div>
   <div class="note" id="wa">WhatsApp मधून हे पान उघडलं असेल आणि बटण चालत नसेल, तर वर कोपऱ्यातल्या ⋮ वर दाबून "Open in browser / Chrome" निवडा.</div>
   <label>तुम्ही भरलेली रक्कम (₹)</label><input id="paid" inputmode="numeric" pattern="[0-9]+" maxlength="6" required placeholder="पैसे भरल्यावर रक्कम इथे टाका">
   <div class="paymsg" id="paymsg"></div>
@@ -127,13 +127,14 @@ $('paid').oninput = chk;
 
 function upiQuery(amt) {
   return 'pa=' + encodeURIComponent(cfg.upi).replace('%40', '@') + '&pn=' + encodeURIComponent(cfg.payee) +
-      '&am=' + amt + '&cu=INR&tn=' + encodeURIComponent('PDMA Entry');
+      '&cu=INR&tn=' + encodeURIComponent('PDMA Entry');
 }
 
 function pay() {
   const n = document.querySelectorAll('input[name=app]:checked').length, amt = cfg.fee * n;
   $('fee').textContent = n ? amt : '-';
   $('amt').textContent = n ? amt : '-';
+  $('amt2').textContent = n ? amt : '-';
   $('feeNote').textContent = n ? '(' + n + ' साधन × ₹' + cfg.fee + ')' : '(आधी साधन निवडा)';
   $('qr').replaceChildren();
   [['payany', 'upi://pay?'], ['paygp', 'gpay://upi/pay?'], ['payph', 'phonepe://pay?'], ['paypt', 'paytmmp://pay?']].forEach(p => {
