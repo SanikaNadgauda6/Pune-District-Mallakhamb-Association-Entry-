@@ -29,6 +29,7 @@ button.alt{background:var(--t);color:var(--d)}
 button:disabled{opacity:.5}
 #qr{display:flex;justify-content:center;margin:12px 0}
 table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #eee;padding:7px 4px;vertical-align:top;word-break:break-word}td:first-child{color:#777;width:38%;background:var(--t)}
+.paymsg{margin-top:6px;font-weight:600;font-size:14px}.paymsg.bad{color:#b91c1c}.paymsg.good{color:#15803d}
 .err{color:#b91c1c;margin-top:10px}.note{color:#666;font-size:14px}
 [hidden]{display:none}
 </style>
@@ -63,6 +64,8 @@ table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #eee;paddin
   </div>
   <div class="note" id="paynote">वरचं बटण दाबल्यावर तुमच्या फोनमधले UPI app निवडा, रक्कम आपोआप भरलेली येईल. बटण चालत नसेल तर दुसऱ्या फोनवर QR scan करा, किंवा <a href="#" id="copyupi">UPI ID कॉपी करा</a> आणि वर दिलेली रक्कम पाठवा. पैसे भरल्यावर परत इथे येऊन खाली UTR नंबर टाका.</div>
   <div class="note" id="wa">WhatsApp मधून हे पान उघडलं असेल आणि बटण चालत नसेल, तर वर कोपऱ्यातल्या ⋮ वर दाबून "Open in browser / Chrome" निवडा.</div>
+  <label>तुम्ही भरलेली रक्कम (₹)</label><input id="paid" inputmode="numeric" pattern="[0-9]+" maxlength="6" required placeholder="पैसे भरल्यावर रक्कम इथे टाका">
+  <div class="paymsg" id="paymsg"></div>
   <label>UTR / UPI Ref No (12 अंकी)</label><input id="utr" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" required>
   <label>Payment screenshot</label><input id="shot" type="file" accept="image/*" required>
   <div class="err" id="ferr"></div>
@@ -107,6 +110,21 @@ function groups() {
   $('ageNote').textContent = cfg.cutoff.split('-').reverse().join('/') + ' रोजी वय: ' + age;
 }
 
+function due() { return cfg.fee * document.querySelectorAll('input[name=app]:checked').length; }
+
+function chk() {
+  const need = due(), raw = $('paid').value.trim(), m = $('paymsg'), btn = document.querySelector('#f button[type=submit]');
+  m.className = 'paymsg';
+  if (!need) { m.textContent = ''; btn.disabled = true; return false; }
+  if (!raw) { m.textContent = ''; btn.disabled = true; return false; }
+  const got = Number(raw);
+  if (!/^\d+$/.test(raw) || !(got > 0)) { m.textContent = 'रक्कम फक्त आकड्यात टाका.'; m.className = 'paymsg bad'; btn.disabled = true; return false; }
+  if (got < need) { m.textContent = 'तुम्ही ₹' + got + ' लिहिलंय. ₹' + (need - got) + ' कमी आहेत. एकूण ₹' + need + ' भरायचे आहेत.'; m.className = 'paymsg bad'; btn.disabled = true; return false; }
+  if (got > need) { m.textContent = 'तुम्ही ₹' + got + ' लिहिलंय. ₹' + (got - need) + ' जास्त आहेत. एकूण ₹' + need + ' भरायचे आहेत.'; m.className = 'paymsg bad'; btn.disabled = true; return false; }
+  m.textContent = '✔ रक्कम बरोबर (₹' + need + ')'; m.className = 'paymsg good'; btn.disabled = false; return true;
+}
+$('paid').oninput = chk;
+
 function upiQuery(amt) {
   return 'pa=' + encodeURIComponent(cfg.upi).replace('%40', '@') + '&pn=' + encodeURIComponent(cfg.payee) +
       '&am=' + amt + '&cu=INR&tn=' + encodeURIComponent('PDMA Entry');
@@ -123,6 +141,7 @@ function pay() {
     a.setAttribute('aria-disabled', n ? 'false' : 'true');
     if (n) a.href = p[1] + upiQuery(amt); else a.removeAttribute('href');
   });
+  chk();
   if (!n || !window.QRCode) return;
   new QRCode($('qr'), { text: 'upi://pay?' + upiQuery(amt), width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
 }
@@ -149,6 +168,7 @@ function init(c) {
   $('upi').textContent = c.upi; $('payee').textContent = c.payee;
   pay();
   groups();
+  chk();
   $('f').hidden = false;
 }
 
@@ -174,15 +194,16 @@ $('f').onsubmit = async e => {
   $('ferr').textContent = '';
   const apps = [...document.querySelectorAll('input[name=app]:checked')].map(i => i.value);
   if (!apps.length) { $('ferr').textContent = 'किमान एक साधन निवडा.'; return; }
+  if (!chk()) { $('ferr').textContent = 'भरलेली रक्कम ₹' + due() + ' असली पाहिजे.'; return; }
   data = {};
-  ['name','gender','dob','group','school','address','mobile','email','utr'].forEach(k => data[k] = $(k).value.trim());
+  ['name','gender','dob','group','school','address','mobile','email','utr','paid'].forEach(k => data[k] = $(k).value.trim());
   data.apparatus = apps;
   if (!data.name || !data.school || !data.address) { $('ferr').textContent = 'नाव, शाळा आणि पत्ता भरा.'; return; }
   try { data.shot = await shrink($('shot').files[0]); }
   catch (x) { $('ferr').textContent = 'Screenshot उघडत नाही. दुसरा photo निवडा.'; return; }
   const rows = [['नाव', data.name], ['मुलगा/मुलगी', data.gender], ['जन्मतारीख', data.dob.split('-').reverse().join('/')],
     ['वयोगट', data.group], ['साधन', apps.join(', ')], ['शाळा', data.school], ['पत्ता', data.address],
-    ['मोबाईल', data.mobile], ['ई-मेल', data.email || '-'], ['Fee', '₹' + cfg.fee * apps.length], ['UTR', data.utr]];
+    ['मोबाईल', data.mobile], ['ई-मेल', data.email || '-'], ['Fee', '₹' + cfg.fee * apps.length], ['भरलेली रक्कम', '₹' + data.paid], ['UTR', data.utr]];
   $('sum').replaceChildren(...rows.map(r => { const tr = el('tr'); tr.append(el('td', r[0]), el('td', r[1])); return tr; }));
   const img = el('img'); img.src = data.shot; img.style.maxWidth = '140px';
   const tr = el('tr'), td = el('td'); td.append(img); tr.append(el('td', 'Screenshot'), td); $('sum').append(tr);
