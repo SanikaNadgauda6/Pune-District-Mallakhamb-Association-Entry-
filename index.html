@@ -47,8 +47,9 @@ table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #eee;paddin
   <label>जन्मतारीख (Aadhaar card प्रमाणे)</label><input id="dob" type="date" required>
   <label>वयोगट</label><select id="group" required></select>
   <div class="note" id="ageNote"></div>
+  <label>Entry कुणाकडून?</label><select id="otype" required><option value="">निवडा</option><option>शाळा</option><option>क्लब</option></select>
+  <label id="orgLabel">शाळा / क्लबचे नाव</label><input id="school" list="schools" required autocomplete="off" placeholder="type करायला सुरुवात करा"><datalist id="schools"></datalist>
   <label>साधन</label><div id="apps"></div>
-  <label>शाळेचे नाव</label><input id="school" list="schools" required autocomplete="off" placeholder="type करायला सुरुवात करा"><datalist id="schools"></datalist>
   <label>पत्ता</label><textarea id="address" rows="2" required></textarea>
   <label>मोबाईल नंबर</label><input id="mobile" inputmode="numeric" pattern="[6-9][0-9]{9}" maxlength="10" required>
   <label>ई-मेल (ऐच्छिक)</label><input id="email" type="email">
@@ -101,16 +102,33 @@ function groups() {
   const g = $('gender').value, dob = $('dob').value;
   sel.replaceChildren(new Option(g && dob ? 'निवडा' : 'आधी मुलगा/मुलगी व जन्मतारीख भरा', ''));
   $('ageNote').textContent = '';
-  if (!g || !dob) return;
+  if (!g || !dob) { refresh(); return; }
   const age = ageOn(dob, cfg.cutoff);
-  if (!(age >= 3 && age < 90)) { $('ageNote').textContent = 'जन्मतारीख तपासा.'; return; }
+  if (!(age >= 3 && age < 90)) { $('ageNote').textContent = 'जन्मतारीख तपासा.'; refresh(); return; }
   cfg.groups[g].filter(x => age < x[1]).forEach(x => sel.add(new Option(x[0], x[0])));
   sel.value = old;
   if (sel.selectedIndex < 0) sel.value = '';
   $('ageNote').textContent = cfg.cutoff.split('-').reverse().join('/') + ' रोजी वय: ' + age;
+  refresh();
 }
 
-function due() { return cfg.fee * document.querySelectorAll('input[name=app]:checked').length; }
+function otype() { return $('otype').value === 'क्लब' ? 'club' : $('otype').value === 'शाळा' ? 'school' : ''; }
+function price(a) {
+  const t = otype(), g = $('group').value;
+  return t && g ? ((((cfg.fees || {})[g] || {})[a] || {})[t] || 0) : 0;
+}
+function picked() { return [...document.querySelectorAll('input[name=app]:checked')].map(i => i.value); }
+function due() { return picked().reduce((s, a) => s + price(a), 0); }
+function renderApps() {
+  const ready = !!(otype() && $('group').value);
+  document.querySelectorAll('input[name=app]').forEach(i => {
+    const p = price(i.value), sp = i.nextSibling;
+    if (ready && !p) { i.checked = false; }
+    i.disabled = ready && !p;
+    sp.textContent = i.value + (ready ? (p ? '  ₹' + p : '  (या गटात नाही)') : '');
+  });
+}
+function refresh() { renderApps(); pay(); }
 
 function chk() {
   const need = due(), raw = $('paid').value.trim(), m = $('paymsg'), btn = document.querySelector('#f button[type=submit]');
@@ -131,11 +149,12 @@ function upiQuery(amt) {
 }
 
 function pay() {
-  const n = document.querySelectorAll('input[name=app]:checked').length, amt = cfg.fee * n;
+  const ap = picked(), amt = due(), n = amt > 0 ? ap.length : 0;
   $('fee').textContent = n ? amt : '-';
   $('amt').textContent = n ? amt : '-';
   $('amt2').textContent = n ? amt : '-';
-  $('feeNote').textContent = n ? '(' + n + ' साधन × ₹' + cfg.fee + ')' : '(आधी साधन निवडा)';
+  $('feeNote').textContent = n ? '(' + ap.map(a => a.replace(' मल्लखांब', '') + ' ₹' + price(a)).join(' + ') + ')'
+      : (!$('group').value || !otype() ? '(आधी वयोगट व शाळा/क्लब निवडा)' : '(आधी साधन निवडा)');
   $('qr').replaceChildren();
   [['payany', 'upi://pay?'], ['paygp', 'gpay://upi/pay?'], ['payph', 'phonepe://pay?'], ['paypt', 'paytmmp://pay?']].forEach(p => {
     const a = $(p[0]);
@@ -165,7 +184,6 @@ function init(c) {
     const i = el('input'); i.type = 'checkbox'; i.name = 'app'; i.value = a; i.onchange = pay;
     l.append(i, el('span', a)); $('apps').append(l);
   });
-  c.schools.forEach(s => $('schools').append(new Option(s)));
   $('upi').textContent = c.upi; $('payee').textContent = c.payee;
   pay();
   groups();
@@ -187,24 +205,33 @@ function shrink(file) {
   });
 }
 
+$('group').onchange = refresh;
+$('otype').onchange = () => {
+  const t = otype();
+  $('orgLabel').textContent = t === 'club' ? 'क्लबचे नाव' : t === 'school' ? 'शाळेचे नाव' : 'शाळा / क्लबचे नाव';
+  $('school').value = '';
+  $('schools').replaceChildren(...((t === 'club' ? cfg.clubs : t === 'school' ? cfg.schools : []) || []).map(s => new Option(s)));
+  refresh();
+};
 $('gender').onchange = groups;
 $('dob').onchange = groups;
 
 $('f').onsubmit = async e => {
   e.preventDefault();
   $('ferr').textContent = '';
-  const apps = [...document.querySelectorAll('input[name=app]:checked')].map(i => i.value);
+  const apps = picked();
+  if (!otype()) { $('ferr').textContent = 'शाळा की क्लब ते निवडा.'; return; }
   if (!apps.length) { $('ferr').textContent = 'किमान एक साधन निवडा.'; return; }
   if (!chk()) { $('ferr').textContent = 'भरलेली रक्कम ₹' + due() + ' असली पाहिजे.'; return; }
   data = {};
   ['name','gender','dob','group','school','address','mobile','email','utr','paid'].forEach(k => data[k] = $(k).value.trim());
-  data.apparatus = apps;
-  if (!data.name || !data.school || !data.address) { $('ferr').textContent = 'नाव, शाळा आणि पत्ता भरा.'; return; }
+  data.apparatus = apps; data.entryType = $('otype').value;
+  if (!data.name || !data.school || !data.address) { $('ferr').textContent = 'नाव, ' + data.entryType + ' आणि पत्ता भरा.'; return; }
   try { data.shot = await shrink($('shot').files[0]); }
   catch (x) { $('ferr').textContent = 'Screenshot उघडत नाही. दुसरा photo निवडा.'; return; }
   const rows = [['नाव', data.name], ['मुलगा/मुलगी', data.gender], ['जन्मतारीख', data.dob.split('-').reverse().join('/')],
-    ['वयोगट', data.group], ['साधन', apps.join(', ')], ['शाळा', data.school], ['पत्ता', data.address],
-    ['मोबाईल', data.mobile], ['ई-मेल', data.email || '-'], ['Fee', '₹' + cfg.fee * apps.length], ['भरलेली रक्कम', '₹' + data.paid], ['UTR', data.utr]];
+    ['वयोगट', data.group], ['साधन', apps.join(', ')], [data.entryType, data.school], ['पत्ता', data.address],
+    ['मोबाईल', data.mobile], ['ई-मेल', data.email || '-'], ['Fee', '₹' + due()], ['भरलेली रक्कम', '₹' + data.paid], ['UTR', data.utr]];
   $('sum').replaceChildren(...rows.map(r => { const tr = el('tr'); tr.append(el('td', r[0]), el('td', r[1])); return tr; }));
   const img = el('img'); img.src = data.shot; img.style.maxWidth = '140px';
   const tr = el('tr'), td = el('td'); td.append(img); tr.append(el('td', 'Screenshot'), td); $('sum').append(tr);
