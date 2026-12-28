@@ -32,6 +32,7 @@ table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #eee;paddin
 .paymsg{margin-top:6px;font-weight:600;font-size:14px}.paymsg.bad{color:#b91c1c}.paymsg.good{color:#15803d}
 .err{color:#b91c1c;margin-top:10px}.note{color:#666;font-size:14px}
 [hidden]{display:none}
+button.cp{display:inline-block;width:auto;margin:0 0 0 6px;padding:5px 12px;font-size:13px}
 </style>
 </head>
 <body>
@@ -59,7 +60,10 @@ table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #eee;paddin
   <a class="btn alt" id="saveqr" href="#" hidden>QR चा फोटो save करा</a>
   <div id="qrbox" hidden style="text-align:center"><img id="qrimg" alt="UPI QR" style="width:100%;max-width:320px;border:1px solid #ddd;border-radius:8px"><div class="note"><b>फोटो दाबून धरा → "Download / Save image" निवडा.</b> किंवा फोनचा screenshot घ्या.</div></div>
   <div class="note" id="qrhelp" hidden><b>त्याच फोनवरून भरायचं असेल:</b> वरचा "QR चा फोटो save करा" दाबा. मग GPay / PhonePe / Paytm उघडा, <b>Scan QR</b> दाबा आणि <b>गॅलरीतून फोटो निवडा</b>. रक्कम स्वतः टाईप करा.</div>
-  <div class="note">UPI ID: <b id="upi"></b> (<span id="payee"></span>)</div>
+  <div class="note" style="margin-top:10px"><b>पैसे भरण्याचे मार्ग:</b> वरचा QR scan करा, किंवा खालच्या UPI ID / नंबरवर पैसे पाठवा.</div>
+  <div class="note" style="margin-top:8px">UPI ID: <b id="upi"></b> <button type="button" class="alt cp" id="cpid">कॉपी करा</button></div>
+  <div class="note" id="phrow" hidden>UPI नंबर (मोबाईल): <b id="phone"></b> <button type="button" class="alt cp" id="cpph">कॉपी करा</button></div>
+  <div class="note">नाव: <span id="payee"></span></div>
   <a class="btn" id="payany" href="#">UPI app उघडा आणि ₹<span id="amt">-</span> टाका</a>
   <div class="apps">
     <a class="btn alt" id="paygp" href="#">GPay</a>
@@ -182,6 +186,16 @@ $('saveqr').onclick = e => {
   try { const a = el('a'); a.href = url; a.download = 'PDMA-entry-QR.png'; document.body.append(a); a.click(); a.remove(); } catch (x) {}
 };
 
+function copyBtn(id, getText) {
+  $(id).onclick = () => {
+    const b = $(id), t = getText(), old = 'कॉपी करा';
+    const ok = () => { b.textContent = 'कॉपी झाले ✔'; setTimeout(() => b.textContent = old, 2000); };
+    const no = () => { b.textContent = 'दाबून धरून कॉपी करा'; };
+    try { navigator.clipboard.writeText(t).then(ok, no); } catch (x) { no(); }
+  };
+}
+copyBtn('cpid', () => cfg.upi);
+copyBtn('cpph', () => cfg.phone);
 $('copyupi').onclick = e => {
   e.preventDefault();
   const b = $('copyupi');
@@ -201,6 +215,7 @@ function init(c) {
     l.append(i, el('span', a)); $('apps').append(l);
   });
   $('upi').textContent = c.upi; $('payee').textContent = c.payee;
+  if (c.phone) { $('phone').textContent = c.phone; $('phrow').hidden = false; }
   pay();
   groups();
   chk();
