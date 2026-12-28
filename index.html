@@ -57,6 +57,7 @@ table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #eee;paddin
   <label>Entry fee: ₹<span id="fee">-</span> <span class="note" id="feeNote"></span></label>
   <div id="qr"></div>
   <a class="btn alt" id="saveqr" href="#" hidden>QR चा फोटो save करा</a>
+  <div id="qrbox" hidden style="text-align:center"><img id="qrimg" alt="UPI QR" style="width:100%;max-width:320px;border:1px solid #ddd;border-radius:8px"><div class="note"><b>फोटो दाबून धरा → "Download / Save image" निवडा.</b> किंवा फोनचा screenshot घ्या.</div></div>
   <div class="note" id="qrhelp" hidden><b>त्याच फोनवरून भरायचं असेल:</b> वरचा "QR चा फोटो save करा" दाबा. मग GPay / PhonePe / Paytm उघडा, <b>Scan QR</b> दाबा आणि <b>गॅलरीतून फोटो निवडा</b>. रक्कम स्वतः टाईप करा.</div>
   <div class="note">UPI ID: <b id="upi"></b> (<span id="payee"></span>)</div>
   <a class="btn" id="payany" href="#">UPI app उघडा आणि ₹<span id="amt">-</span> टाका</a>
@@ -157,7 +158,7 @@ function pay() {
   $('amt2').textContent = n ? amt : '-';
   $('feeNote').textContent = n ? '(' + ap.map(a => a.replace(' मल्लखांब', '') + ' ₹' + price(a)).join(' + ') + ')'
       : (!$('group').value || !otype() ? '(आधी वयोगट व शाळा/क्लब निवडा)' : '(आधी साधन निवडा)');
-  $('qr').replaceChildren(); $('saveqr').hidden = true; $('qrhelp').hidden = true;
+  $('qr').replaceChildren(); $('saveqr').hidden = true; $('qrhelp').hidden = true; $('qrbox').hidden = true;
   [['payany', 'upi://pay?'], ['paygp', 'gpay://upi/pay?'], ['payph', 'phonepe://pay?'], ['paypt', 'paytmmp://pay?']].forEach(p => {
     const a = $(p[0]);
     a.setAttribute('aria-disabled', n ? 'false' : 'true');
@@ -175,8 +176,10 @@ $('saveqr').onclick = e => {
   const cv = el('canvas'); cv.width = cv.height = 360;
   const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 360, 360);
   x.imageSmoothingEnabled = false; x.drawImage(src, 20, 20, 320, 320);
-  const a = el('a'); a.href = cv.toDataURL('image/png'); a.download = 'PDMA-entry-QR.png';
-  document.body.append(a); a.click(); a.remove();
+  const url = cv.toDataURL('image/png');
+  $('qrimg').src = url; $('qrbox').hidden = false;
+  $('qrbox').scrollIntoView({ block: 'center' });
+  try { const a = el('a'); a.href = url; a.download = 'PDMA-entry-QR.png'; document.body.append(a); a.click(); a.remove(); } catch (x) {}
 };
 
 $('copyupi').onclick = e => {
